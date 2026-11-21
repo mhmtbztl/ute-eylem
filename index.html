@@ -277,6 +277,8 @@
   .km { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 8px 0; border-top: 1px solid var(--line); }
   .kmetin { flex: 1 1 180px; min-width: 0; font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
   .kbtn { display: flex; gap: 6px; margin-left: auto; }
+  .khep { display: flex; gap: 8px; margin: 0 0 8px; }
+  .kx.hep { flex: 1; }
   .km .kh, .sub .kh {
     width: 32px; min-height: 44px; flex: none; display: flex; align-items: center; justify-content: center;
     color: var(--text2); font-size: 20px; line-height: 1; cursor: grab;
@@ -676,7 +678,11 @@ function kontrolUygula(g, x) {
     if (dizi && dizi[x.from] && dizi[x.to] && x.from !== x.to) dizi.splice(x.to, 0, dizi.splice(x.from, 1)[0]);
     return;
   }
-  if (x.t === 'mz') { if (k.mz[x.i]) k.mz[x.i].d = x.v; }
+  if (x.t === 'bz' || x.t === 'bm') {
+    const bolum = k.b[x.b];
+    if (bolum) bolum.m.forEach(m => { if (x.t === 'bm') m.k = x.v; else m.z = m.z.map(() => x.v); });
+  }
+  else if (x.t === 'mz') { if (k.mz[x.i]) k.mz[x.i].d = x.v; }
   else {
     const m = k.b[x.b] && k.b[x.b].m[x.i];
     if (!m) return;
@@ -766,7 +772,12 @@ function kontrolCiz() {
     const n = b.m.length, z = b.m.filter(x => x.z.every(Boolean)).length, m = b.m.filter(x => x.k).length;
     h += '<details class="kb" data-bolum="' + bi + '"' + (state.kAcik[bi] ? ' open' : '') + '>' +
       '<summary><span>' + esc(b.ad) + '</span><span class="sec say">Z ' + z + '/' + n + ' · M ' + m + '/' + n + '</span>' + ok + '</summary>' +
-      (b.not ? '<p class="sec knot">' + esc(b.not) + '</p>' : '') + '<div class="kitems" data-b="' + bi + '">';
+      (b.not ? '<p class="sec knot">' + esc(b.not) + '</p>' : '') +
+      '<div class="khep">' +
+        '<button type="button" class="kx z hep" data-anahtar="bz.' + bi + '" aria-pressed="' + (z === n) + '">Hepsi Z</button>' +
+        '<button type="button" class="kx m hep" data-anahtar="bm.' + bi + '" aria-pressed="' + (m === n) + '">Hepsi M</button>' +
+      '</div>' +
+      '<div class="kitems" data-b="' + bi + '">';
     b.m.forEach((x, i) => {
       const zb = x.z.map((v, o) =>
         '<button type="button" class="kx z" data-anahtar="z.' + bi + '.' + i + '.' + o + '" aria-pressed="' + v + '"' +
@@ -1500,7 +1511,8 @@ $('kontrolAlan').addEventListener('click', e => {
   if (!b || !state.taslak) return;
   const a = b.dataset.anahtar.split('.');
   const basili = b.getAttribute('aria-pressed') === 'true';
-  if (a[0] === 'mz') isaretle(state.taslak.id, { t: 'mz', i: +a[1], v: basili ? '' : a[2] });
+  if (a[0] === 'bz' || a[0] === 'bm') isaretle(state.taslak.id, { t: a[0], b: +a[1], v: !basili });
+  else if (a[0] === 'mz') isaretle(state.taslak.id, { t: 'mz', i: +a[1], v: basili ? '' : a[2] });
   else if (a[0] === 'm') isaretle(state.taslak.id, { t: 'm', b: +a[1], i: +a[2], v: !basili });
   else isaretle(state.taslak.id, { t: 'z', b: +a[1], i: +a[2], o: +a[3], v: !basili });
 });
