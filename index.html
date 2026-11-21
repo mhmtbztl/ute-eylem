@@ -278,6 +278,12 @@
   .kmetin { flex: 1 1 180px; min-width: 0; font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
   .kbtn { display: flex; gap: 6px; margin-left: auto; }
   .khep { display: flex; gap: 8px; margin: 0 0 8px; }
+  .kx.sil { color: var(--text2); font-size: 20px; border-color: transparent; }
+  .ksil { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .ksil span { font-size: 15px; margin-right: 4px; }
+  .kekle { display: flex; gap: 8px; padding: 8px 0 0; border-top: 1px solid var(--line); }
+  .kekle input { flex: 1; min-width: 0; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font-size: 16px; }
+  .kkal { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; color: var(--text2); cursor: pointer; margin-bottom: 8px; }
   .kx.hep { flex: 1; }
   .km .kh, .sub .kh {
     width: 32px; min-height: 44px; flex: none; display: flex; align-items: center; justify-content: center;
@@ -618,6 +624,9 @@ const state = {
   evler: [],         // temizlik panosunda ev adları (Listeler_<Pano> sayfasından)
   tEv: null,         // Yeni temizlik panelinde seçili ev
   kAcik: {},         // kontrol listesinde açık bölümler
+  kYeni: {},         // bölümlere yazılmakta olan yeni madde metinleri
+  kSilSor: null,     // silinmesi sorulan madde ("bölüm.sıra")
+  kKalici: lsGet('ute_kalici') !== '0', // eklenen madde evin listesine de yazılsın mı
   kGonderiliyor: false
 };
 
@@ -673,12 +682,20 @@ function kuyrukKaydet(key) {
 function kontrolUygula(g, x) {
   const k = g.kontrol;
   if (!k || k.arsiv) return;
+  const dizi = x.b === 'mz' ? k.mz : (k.b[x.b] && k.b[x.b].m);
   if (x.t === 'sira') {
-    const dizi = x.b === 'mz' ? k.mz : (k.b[x.b] && k.b[x.b].m);
-    if (dizi && dizi[x.from] && dizi[x.to] && x.from !== x.to) dizi.splice(x.to, 0, dizi.splice(x.from, 1)[0]);
+    if (dizi && dizi[x.from] && dizi[x.to] && x.from !== x.to && (x.ad === undefined || dizi[x.from].ad === x.ad)) {
+      dizi.splice(x.to, 0, dizi.splice(x.from, 1)[0]);
+    }
     return;
   }
-  if (x.t === 'bz' || x.t === 'bm') {
+  if (x.t === 'ekle') {
+    if (dizi && !dizi.some(m => m.n === x.n)) dizi.push(x.b === 'mz' ? { ad: x.ad, d: '', n: x.n } : { ad: x.ad, o: 0, z: [false], k: false, n: x.n });
+  }
+  else if (x.t === 'sil') {
+    if (dizi && dizi[x.i] && dizi[x.i].ad === x.ad) dizi.splice(x.i, 1);
+  }
+  else if (x.t === 'bz' || x.t === 'bm') {
     const bolum = k.b[x.b];
     if (bolum) bolum.m.forEach(m => { if (x.t === 'bm') m.k = x.v; else m.z = m.z.map(() => x.v); });
   }
@@ -782,11 +799,11 @@ function kontrolCiz() {
       const zb = x.z.map((v, o) =>
         '<button type="button" class="kx z" data-anahtar="z.' + bi + '.' + i + '.' + o + '" aria-pressed="' + v + '"' +
         ' aria-label="' + (x.o ? 'Z, ODA ' + (o + 1) : 'Z, yapıldı') + '">' + (x.o ? 'Z' + (o + 1) : 'Z') + '</button>').join('');
-      h += '<div class="km">' + TUTAMAC + '<div class="kmetin">' + esc(x.ad) + '</div><div class="kbtn">' + zb +
+      h += '<div class="km">' + TUTAMAC + '<div class="kmetin">' + esc(x.ad) + '</div>' + (silSoruHTML(bi, i) || '<div class="kbtn">' + zb +
         '<button type="button" class="kx m" data-anahtar="m.' + bi + '.' + i + '" aria-pressed="' + x.k + '" aria-label="M, kontrol edildi">M</button>' +
-        '</div></div>';
+        SIL_DUGME(bi, i) + '</div>') + '</div>';
     });
-    h += '</div></details>';
+    h += '</div>' + ekleHTML(bi) + '</details>';
   });
   if (k.mz.length) {
     const e = c.eksik.length, bos = k.mz.filter(x => !x.d).length;
@@ -794,12 +811,13 @@ function kontrolCiz() {
     h += '<details class="kb" data-bolum="mz"' + (state.kAcik.mz ? ' open' : '') + '>' +
       '<summary><span>Malzeme listesi</span><span class="sec say">' + say + '</span>' + ok + '</summary><div class="kitems" data-b="mz">';
     k.mz.forEach((x, i) => {
-      h += '<div class="km">' + TUTAMAC + '<div class="kmetin">' + esc(x.ad) + '</div><div class="kbtn" role="group" aria-label="' + esc(x.ad) + '">' +
+      h += '<div class="km">' + TUTAMAC + '<div class="kmetin">' + esc(x.ad) + '</div>' + (silSoruHTML('mz', i) ||
+        '<div class="kbtn" role="group" aria-label="' + esc(x.ad) + '">' +
         [['var', 'Var'], ['az', 'Az'], ['yok', 'Yok']].map(([v, t]) =>
           '<button type="button" class="kx ' + v + '" data-anahtar="mz.' + i + '.' + v + '" aria-pressed="' + (x.d === v) + '">' + t + '</button>').join('') +
-        '</div></div>';
+        SIL_DUGME('mz', i) + '</div>') + '</div>';
     });
-    h += '</div></details>';
+    h += '</div>' + ekleHTML('mz') + '</details>';
   }
   alan.innerHTML = h;
   kontrolSiralayicilar.forEach(x => x.destroy());
@@ -808,10 +826,40 @@ function kontrolCiz() {
     onEnd: ev => {
       if (ev.oldIndex === ev.newIndex) return;
       const b = el.dataset.b;
-      isaretle(g.id, { t: 'sira', b: b === 'mz' ? 'mz' : +b, from: ev.oldIndex, to: ev.newIndex });
+      const bk = b === 'mz' ? 'mz' : +b;
+      const dizi = bk === 'mz' ? g.kontrol.mz : g.kontrol.b[bk].m;
+      isaretle(g.id, { t: 'sira', b: bk, from: ev.oldIndex, to: ev.newIndex, ad: dizi[ev.oldIndex].ad });
     }
   })) : [];
-  if (odak) { const el = alan.querySelector('[data-anahtar="' + odak + '"]'); if (el) el.focus({ preventScroll: true }); }
+  if (odak) {
+    const el = alan.querySelector('[data-anahtar="' + odak + '"]');
+    if (el) {
+      el.focus({ preventScroll: true });
+      if (el.type === 'text') el.setSelectionRange(el.value.length, el.value.length);
+    }
+  }
+}
+
+// Madde ekleme / silme
+const SIL_DUGME = (b, i) => '<button type="button" class="kx sil" data-anahtar="sil.' + b + '.' + i + '" aria-label="Maddeyi sil">×</button>';
+function silSoruHTML(b, i) {
+  if (state.kSilSor !== b + '.' + i) return '';
+  return '<div class="ksil"><span>Silinsin mi?</span>' +
+    '<button type="button" class="btn" data-anahtar="silb.' + b + '.' + i + '">Yalnızca bugün</button>' +
+    '<button type="button" class="btn btn-danger" data-anahtar="silk.' + b + '.' + i + '">Listeden de</button>' +
+    '<button type="button" class="btn" data-anahtar="silv">Vazgeç</button></div>';
+}
+function ekleHTML(b) {
+  return '<div class="kekle">' +
+    '<input type="text" data-anahtar="yeni.' + b + '" value="' + esc(state.kYeni[b] || '') + '" placeholder="+ Madde ekle" aria-label="Yeni madde" autocomplete="off">' +
+    '<button type="button" class="btn" data-anahtar="ekle.' + b + '">Ekle</button></div>' +
+    '<label class="kkal"><input type="checkbox" data-anahtar="kal"' + (state.kKalici ? ' checked' : '') + '> Bu evin listesine de ekle</label>';
+}
+function maddeEkle(b) {
+  const ad = (state.kYeni[b] || '').trim();
+  if (!ad || !state.taslak) return;
+  state.kYeni[b] = '';
+  isaretle(state.taslak.id, { t: 'ekle', b, ad, n: yeniId().replace(/-/g, '').slice(0, 12), kalici: state.kKalici });
 }
 
 // Yeni temizlik paneli
@@ -1185,6 +1233,8 @@ function ac(g) {
   $('fAltAlan').hidden = kontrollu;
   $('fBittiAlan').hidden = kontrollu;
   state.kAcik = {};
+  state.kYeni = {};
+  state.kSilSor = null;
   kontrolCiz();
   ['eAd', 'eSorumlu', 'eBel', 'eBas', 'eBit', 'eSave'].forEach(id => $(id).textContent = '');
   minleri();
@@ -1508,13 +1558,38 @@ $('tSorumlu').addEventListener('change', () => { tSorumluNokta(); $('tSorumluErr
 $('tSave').addEventListener('click', temizlikOlustur);
 $('kontrolAlan').addEventListener('click', e => {
   const b = e.target.closest('[data-anahtar]');
-  if (!b || !state.taslak) return;
+  if (!b || !state.taslak || b.tagName === 'INPUT') return;
   const a = b.dataset.anahtar.split('.');
   const basili = b.getAttribute('aria-pressed') === 'true';
-  if (a[0] === 'bz' || a[0] === 'bm') isaretle(state.taslak.id, { t: a[0], b: +a[1], v: !basili });
+  const bk = v => (v === 'mz' ? 'mz' : +v);
+  if (a[0] === 'sil') { state.kSilSor = a[1] + '.' + a[2]; kontrolCiz(); const v = $('kontrolAlan').querySelector('[data-anahtar="silv"]'); if (v) v.focus(); }
+  else if (a[0] === 'silv') { state.kSilSor = null; kontrolCiz(); }
+  else if (a[0] === 'silb' || a[0] === 'silk') {
+    const dizi = a[1] === 'mz' ? state.gorevler.find(x => x.id === state.taslak.id).kontrol.mz : state.gorevler.find(x => x.id === state.taslak.id).kontrol.b[+a[1]].m;
+    const madde = dizi[+a[2]];
+    state.kSilSor = null;
+    if (madde) isaretle(state.taslak.id, { t: 'sil', b: bk(a[1]), i: +a[2], ad: madde.ad, kalici: a[0] === 'silk' });
+    else kontrolCiz();
+  }
+  else if (a[0] === 'ekle') maddeEkle(bk(a[1]));
+  else if (a[0] === 'bz' || a[0] === 'bm') isaretle(state.taslak.id, { t: a[0], b: +a[1], v: !basili });
   else if (a[0] === 'mz') isaretle(state.taslak.id, { t: 'mz', i: +a[1], v: basili ? '' : a[2] });
   else if (a[0] === 'm') isaretle(state.taslak.id, { t: 'm', b: +a[1], i: +a[2], v: !basili });
   else isaretle(state.taslak.id, { t: 'z', b: +a[1], i: +a[2], o: +a[3], v: !basili });
+});
+$('kontrolAlan').addEventListener('input', e => {
+  const a = (e.target.dataset.anahtar || '').split('.');
+  if (a[0] === 'yeni') state.kYeni[a[1]] = e.target.value;
+});
+$('kontrolAlan').addEventListener('change', e => {
+  if (e.target.dataset.anahtar !== 'kal') return;
+  state.kKalici = e.target.checked;
+  lsSet('ute_kalici', state.kKalici ? '1' : '0');
+  $('kontrolAlan').querySelectorAll('[data-anahtar="kal"]').forEach(c => { c.checked = state.kKalici; });
+});
+$('kontrolAlan').addEventListener('keydown', e => {
+  const a = (e.target.dataset.anahtar || '').split('.');
+  if (a[0] === 'yeni' && e.key === 'Enter') { e.preventDefault(); maddeEkle(a[1] === 'mz' ? 'mz' : +a[1]); }
 });
 $('kontrolAlan').addEventListener('toggle', e => {
   if (e.target.matches && e.target.matches('details.kb')) state.kAcik[e.target.dataset.bolum] = e.target.open;
