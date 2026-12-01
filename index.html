@@ -273,18 +273,40 @@
   .kozet { font-size: 16px; font-weight: 500; margin: 0 0 4px; }
   .kbilgi { margin: 0 0 12px; }
   .eksik { margin: 0 0 12px; padding: 8px 12px; border-radius: 8px; background: var(--r-bg); color: var(--r-tx); font-size: 15px; }
-  .kb { border-top: 1px solid var(--line); }
+  .kb { --k-bg: var(--gri-bg); --k-tx: var(--gri-tx); margin: 0 0 8px; border-left: 4px solid var(--k-tx); border-radius: 8px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); }
+  .kb.r-mor { --k-bg: var(--mor-bg); --k-tx: var(--mor-tx); }
+  .kb.r-turkuaz { --k-bg: var(--turkuaz-bg); --k-tx: var(--turkuaz-tx); }
+  .kb.r-kehribar { --k-bg: var(--kehribar-bg); --k-tx: var(--kehribar-tx); }
+  .kb.r-mavi { --k-bg: var(--mavi-bg); --k-tx: var(--mavi-tx); }
+  .kb.r-yesil { --k-bg: var(--yesil-bg); --k-tx: var(--yesil-tx); }
+  .kb.r-pembe { --k-bg: var(--pembe-bg); --k-tx: var(--pembe-tx); }
+  .kb > :not(summary) { margin-left: 10px; margin-right: 10px; }
   .kb summary {
-    list-style: none; min-height: 48px; display: flex; align-items: center; gap: 8px;
-    font-size: 16px; font-weight: 500; cursor: pointer;
+    list-style: none; min-height: 52px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px;
+    padding: 6px 10px; border-radius: 0 7px 7px 0; background: var(--k-bg); color: var(--k-tx);
+    font-size: 17px; font-weight: 500; cursor: pointer;
   }
+  .kb[open] { padding-bottom: 10px; }
+  .kb[open] summary { border-radius: 0 7px 0 0; margin-bottom: 8px; }
+  .kb summary .say { color: var(--k-tx); }
+  .kb summary .ad { flex: 1 1 auto; min-width: 0; }
+  .kcubuk { flex: 1 0 100%; height: 6px; border-radius: 3px; background: var(--bg); overflow: hidden; }
+  .kcubuk span { display: block; height: 100%; background: var(--k-tx); border-radius: 3px; }
+  .koda { margin: 12px 0 0; padding: 4px 10px; border-radius: 6px; background: var(--k-bg); color: var(--k-tx); font-size: 14px; font-weight: 500; }
+  .koda:first-child { margin-top: 0; }
+  .km.bitti .kmetin { color: var(--text2); }
+  .km.bitti .kmetin::before { content: "✓ "; color: var(--g-tx); font-weight: 500; }
+  .km.onemli { margin: 4px 0; padding: 8px; border-top: 0; border-radius: 8px; background: var(--kehribar-bg); }
+  .km.onemli .kmetin { color: var(--kehribar-tx); font-weight: 500; }
+  .km.onemli + .km { border-top: 0; }
+  .kunlem { display: inline-block; margin-right: 6px; padding: 1px 6px; border-radius: 4px; background: var(--kehribar-tx); color: var(--kehribar-bg); font-size: 12px; font-weight: 500; vertical-align: 1px; }
   .kb summary::-webkit-details-marker { display: none; }
-  .kb summary .say { margin-left: auto; font-weight: 400; }
+  .kb summary .say { margin-left: auto; font-weight: 400; font-size: 14px; }
   .kb .chev { color: var(--text2); transition: transform .15s; }
   .kb[open] .chev { transform: rotate(180deg); }
   .knot { margin: 0 0 8px; }
   .km { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 8px 0; border-top: 1px solid var(--line); }
-  .kmetin { flex: 1 1 180px; min-width: 0; font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
+  .kmetin { flex: 1 1 180px; min-width: 0; font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
   .kbtn { display: flex; gap: 6px; margin-left: auto; }
   .khep { display: flex; gap: 8px; margin: 0 0 8px; }
   .kx.sil { color: var(--text2); font-size: 20px; border-color: transparent; }
@@ -795,6 +817,27 @@ async function kuyrukGonder(key) {
   else if (kuyruk(key).length) kuyrukGonder(key);
 }
 
+// Bölüm rengi adından: yatak odası mor, banyo turkuaz, mutfak kehribar, salon mavi, bahçe yeşil, malzeme pembe.
+function bolumRengi(ad) {
+  const a = String(ad || '').toLocaleLowerCase('tr');
+  if (/malzeme/.test(a)) return 'r-pembe';
+  if (/yatak|oda/.test(a)) return 'r-mor';
+  if (/banyo|lavabo|tuvalet|sauna/.test(a)) return 'r-turkuaz';
+  if (/mutfak/.test(a)) return 'r-kehribar';
+  if (/salon/.test(a)) return 'r-mavi';
+  if (/bahçe|çardak|ateş|teras|balkon/.test(a)) return 'r-yesil';
+  return '';
+}
+// "(ÜST BANYO) Lavabo yıkanmalı" → { oda: "Üst banyo", metin: "Lavabo yıkanmalı" }
+function maddeParcala(ad) {
+  const m = /^\(([^)]{2,30})\)\s*(.*)$/.exec(String(ad || ''));
+  if (!m || m[1] !== m[1].toLocaleUpperCase('tr')) return { oda: '', metin: String(ad || '') };
+  const o = m[1].toLocaleLowerCase('tr');
+  return { oda: o.charAt(0).toLocaleUpperCase('tr') + o.slice(1), metin: m[2] };
+}
+const onemliMi = t => /\*\*\*|önemli/i.test(t);
+const yildizsiz = t => t.replace(/\s*\*{3}\s*/g, ' ').trim();
+const cubuk = (a, n) => '<span class="kcubuk" aria-hidden="true"><span style="width:' + (n ? Math.round(a / n * 100) : 0) + '%"></span></span>';
 const TUTAMAC = '<span class="kh" aria-hidden="true" title="Sürükleyerek sırala">⠿</span>';
 let kontrolSiralayicilar = [];
 
@@ -822,19 +865,25 @@ function kontrolCiz() {
   const ok = '<span class="chev" aria-hidden="true">⌄</span>';
   k.b.forEach((b, bi) => {
     const n = b.m.length, z = b.m.filter(x => x.z.every(Boolean)).length, m = b.m.filter(x => x.k).length;
-    h += '<details class="kb" data-bolum="' + bi + '"' + (state.kAcik[bi] ? ' open' : '') + '>' +
-      '<summary><span>' + esc(b.ad) + '</span><span class="sec say">Z ' + z + '/' + n + ' · M ' + m + '/' + n + '</span>' + ok + '</summary>' +
+    h += '<details class="kb ' + bolumRengi(b.ad) + '" data-bolum="' + bi + '"' + (state.kAcik[bi] ? ' open' : '') + '>' +
+      '<summary><span class="ad">' + esc(b.ad) + '</span><span class="say">Z ' + z + '/' + n + ' · M ' + m + '/' + n + '</span>' + ok + cubuk(m, n) + '</summary>' +
       (b.not ? '<p class="sec knot">' + esc(b.not) + '</p>' : '') +
       '<div class="khep">' +
         '<button type="button" class="kx z hep" data-anahtar="bz.' + bi + '" aria-pressed="' + (z === n) + '">Hepsi Z</button>' +
         '<button type="button" class="kx m hep" data-anahtar="bm.' + bi + '" aria-pressed="' + (m === n) + '">Hepsi M</button>' +
       '</div>' +
       '<div class="kitems" data-b="' + bi + '">';
+    let sonOda = '';
     b.m.forEach((x, i) => {
+      const pr = maddeParcala(x.ad);
+      if (pr.oda !== sonOda) h += '<div class="koda">' + esc(pr.oda || 'Genel') + '</div>';
+      sonOda = pr.oda;
+      const onemli = onemliMi(pr.metin);
+      const metin = (onemli ? '<span class="kunlem">Önemli</span>' : '') + esc(yildizsiz(pr.metin));
       const zb = x.z.map((v, o) =>
         '<button type="button" class="kx z" data-anahtar="z.' + bi + '.' + i + '.' + o + '" aria-pressed="' + v + '"' +
         ' aria-label="' + (x.o ? 'Z, ODA ' + (o + 1) : 'Z, yapıldı') + '">' + (x.o ? 'Z' + (o + 1) : 'Z') + '</button>').join('');
-      h += '<div class="km">' + TUTAMAC + '<div class="kmetin">' + esc(x.ad) + '</div>' + (silSoruHTML(bi, i) || '<div class="kbtn">' + zb +
+      h += '<div class="km' + (x.k ? ' bitti' : '') + (onemli && !x.k ? ' onemli' : '') + '">' + TUTAMAC + '<div class="kmetin">' + metin + '</div>' + (silSoruHTML(bi, i) || '<div class="kbtn">' + zb +
         '<button type="button" class="kx m" data-anahtar="m.' + bi + '.' + i + '" aria-pressed="' + x.k + '" aria-label="M, kontrol edildi">M</button>' +
         SIL_DUGME(bi, i) + '</div>') + '</div>';
     });
@@ -843,10 +892,10 @@ function kontrolCiz() {
   if (k.mz.length) {
     const e = c.eksik.length, bos = k.mz.filter(x => !x.d).length;
     const say = [e ? e + ' eksik' : '', bos ? bos + ' bakılmadı' : ''].filter(Boolean).join(' · ') || 'tamam';
-    h += '<details class="kb" data-bolum="mz"' + (state.kAcik.mz ? ' open' : '') + '>' +
-      '<summary><span>Malzeme listesi</span><span class="sec say">' + say + '</span>' + ok + '</summary><div class="kitems" data-b="mz">';
+    h += '<details class="kb r-pembe" data-bolum="mz"' + (state.kAcik.mz ? ' open' : '') + '>' +
+      '<summary><span class="ad">Malzeme listesi</span><span class="say">' + say + '</span>' + ok + cubuk(k.mz.length - bos, k.mz.length) + '</summary><div class="kitems" data-b="mz">';
     k.mz.forEach((x, i) => {
-      h += '<div class="km">' + TUTAMAC + '<div class="kmetin">' + esc(x.ad) + '</div>' + (silSoruHTML('mz', i) ||
+      h += '<div class="km' + (x.d === 'var' ? ' bitti' : '') + '">' + TUTAMAC + '<div class="kmetin">' + esc(x.ad) + '</div>' + (silSoruHTML('mz', i) ||
         '<div class="kbtn" role="group" aria-label="' + esc(x.ad) + '">' +
         [['var', 'Var'], ['az', 'Az'], ['yok', 'Yok']].map(([v, t]) =>
           '<button type="button" class="kx ' + v + '" data-anahtar="mz.' + i + '.' + v + '" aria-pressed="' + (x.d === v) + '">' + t + '</button>').join('') +
@@ -857,7 +906,7 @@ function kontrolCiz() {
   alan.innerHTML = h;
   kontrolSiralayicilar.forEach(x => x.destroy());
   kontrolSiralayicilar = window.Sortable ? [...alan.querySelectorAll('.kitems')].map(el => Sortable.create(el, {
-    handle: '.kh', animation: 150, fallbackTolerance: 3,
+    handle: '.kh', draggable: '.km', animation: 150, fallbackTolerance: 3,
     onEnd: ev => {
       if (ev.oldIndex === ev.newIndex) return;
       const b = el.dataset.b;
