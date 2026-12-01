@@ -373,7 +373,7 @@
   <p id="keyMsg">Erişim anahtarını yaz. Bu cihazda bir kez sorulur.</p>
   <form id="keyForm">
     <div class="field">
-      <label for="keyInput">Anahtar</label>
+      <label for="keyInput">Şifre</label>
       <input id="keyInput" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
     </div>
     <button class="btn btn-primary" type="submit" style="width:100%">Devam</button>
@@ -623,6 +623,7 @@ let aktifKey = lsGet(LS.aktif);
 if (!panolar.some(x => x.key === aktifKey)) aktifKey = panolar.length ? panolar[0].key : null;
 const panolarKaydet = () => { lsSet(LS.panolar, JSON.stringify(panolar)); if (aktifKey) lsSet(LS.aktif, aktifKey); else lsDel(LS.aktif); };
 const aktifPano = () => panolar.find(x => x.key === aktifKey);
+const sadeAd = s => String(s || '').replace(/[İIı]/g, 'i').toLowerCase().replace(/\u0307/g, '');
 const panoAdi = () => { const p = aktifPano(); return p && p.ad ? p.ad : ''; };
 const baslikMetni = () => 'UTE' + (panoAdi() ? ' · ' + panoAdi() : '');
 const veriAnahtari = () => LS.data + ':' + aktifKey;
@@ -669,6 +670,17 @@ function veriKaydet() {
 function veriUygula(j, kaydet) {
   if (j.pano && aktifPano() && (aktifPano().ad !== j.pano || !!aktifPano().ana !== !!j.ana)) {
     aktifPano().ad = String(j.pano); aktifPano().ana = !!j.ana; panolarKaydet();
+  }
+  // Ana pano şifresiyle girildiyse diğer panolar da bu cihaza eklenir.
+  if (j.ana && Array.isArray(j.panolar)) {
+    let degisti = false;
+    j.panolar.forEach(p => {
+      if (!p || !p.key || !p.ad) return;
+      const ayni = panolar.find(x => !x.ana && sadeAd(x.ad) === sadeAd(p.ad));
+      if (ayni) { if (ayni.key !== p.key) { lsDel(LS.data + ':' + ayni.key); ayni.key = String(p.key); degisti = true; } }
+      else if (!panolar.some(x => x.key === p.key)) { panolar.push({ key: String(p.key), ad: String(p.ad) }); degisti = true; }
+    });
+    if (degisti) panolarKaydet();
   }
   state.gorevler = (j.gorevler || []).map(normal);
   if (Array.isArray(j.evler)) state.evler = j.evler.map(String);
@@ -1132,7 +1144,7 @@ function anahtarSor(mesaj) {
   $('panoSifreler').hidden = !ana || !digerleri.length;
   $('panoSifreler').innerHTML = '<h2>Panoların şifreleri</h2><ul>' +
     digerleri.map(x => '<li><span>' + esc(x.ad) + '</span><span class="kod">' + esc(x.key) + '</span></li>').join('') + '</ul>';
-  $('keyMsg').textContent = mesaj || (aktifKey ? 'Eklemek istediğin panonun anahtarını yaz.' : 'Erişim anahtarını yaz. Bu cihazda bir kez sorulur.');
+  $('keyMsg').textContent = mesaj || (aktifKey ? 'Eklemek istediğin panonun şifresini yaz.' : 'Şifreni yaz. Bu cihazda bir kez sorulur.');
   $('keyInput').value = '';
   $('keyInput').focus();
 }
@@ -1146,7 +1158,7 @@ function anahtarYanlis(key) {
     panoYukle();
   }
   panolarKaydet();
-  anahtarSor('Anahtar yanlış. Tekrar yaz.');
+  anahtarSor('Şifre yanlış. Tekrar yaz.');
 }
 
 // Aktif panonun kayıtlı verisini ekrana getirir.
@@ -1188,7 +1200,6 @@ async function panoOlustur() {
     $('panoOlustur').textContent = 'Oluştur';
   }
 }
-const sadeAd = s => String(s || '').replace(/[İIı]/g, 'i').toLowerCase().replace(/\u0307/g, '');
 
 function paylasCiz() {
   const p = state.paylas;
