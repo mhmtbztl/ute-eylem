@@ -215,6 +215,15 @@
   .keyscreen h1 { font-size: 19px; margin: 0 0 8px; }
   .keyscreen p { color: var(--text2); margin: 0 0 16px; }
 
+  .panoyeni, .panosifre { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--line); }
+  .panoyeni h2, .panosifre h2 { font-size: 17px; margin: 0 0 8px; }
+  .panosifre ul { list-style: none; margin: 0; padding: 0; }
+  .panosifre li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 16px; }
+  .kod { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 17px; font-weight: 500; letter-spacing: .05em; }
+  .paylas { margin: 8px 0; padding: 12px; border-radius: 8px; background: var(--g-bg); color: var(--g-tx); font-size: 15px; }
+  .paylas p { margin: 0 0 8px; }
+  .paylas .kod { font-size: 22px; }
+
   /* Form */
   .field { margin-bottom: 16px; }
   .field label, .flabel { display: block; font-size: 14px; color: var(--text2); margin-bottom: 6px; }
@@ -370,10 +379,22 @@
     <button class="btn btn-primary" type="submit" style="width:100%">Devam</button>
     <button class="btn" id="keyCancel" type="button" style="width:100%;margin-top:8px" hidden>Vazgeç</button>
   </form>
+  <div class="panoyeni" id="panoYeni" hidden>
+    <h2>Yeni pano oluştur</h2>
+    <p class="sec">Pano adını yaz. Şifreyi uygulama üretir; sen yalnızca o kişiye gönderirsin.</p>
+    <div class="field">
+      <label for="panoAd">Pano adı</label>
+      <input id="panoAd" type="text" autocomplete="off" placeholder="Temizlik">
+    </div>
+    <p class="err" id="panoErr"></p>
+    <button class="btn btn-primary" id="panoOlustur" type="button" style="width:100%">Oluştur</button>
+  </div>
+  <div class="panosifre" id="panoSifreler" hidden></div>
 </section>
 
 <div class="app" id="app">
   <p class="offline" id="offline" hidden>Çevrimdışı – son kayıtlı hâl</p>
+  <div class="paylas" id="paylas" hidden></div>
 
   <header class="head">
     <h1><label class="vh" for="panoSel">Pano</label><select class="panosel" id="panoSel"></select></h1>
@@ -555,7 +576,7 @@ const RENK_ADLARI = Object.keys(RENK);
 const slug = r => (r === 'yeşil' ? 'yesil' : (RENK[r] ? r : 'gri'));
 const HATA = {
   kisi_var: 'Bu adla bir kişi zaten var.', kisi_ad: 'Bir ad yaz.', renk: 'Bir renk seç.',
-  sorumlu: 'Sorumlu kişi listede yok.', ev: 'Bu evin listesi bulunamadı.', tarih: 'Tarihleri kontrol et.', eksik: 'Görev adı gerekli.'
+  sorumlu: 'Sorumlu kişi listede yok.', yetki: 'Yeni pano yalnızca Pazarlama panosundayken oluşturulabilir.', pano_ad: 'Geçerli bir pano adı yaz.', ev: 'Bu evin listesi bulunamadı.', tarih: 'Tarihleri kontrol et.', eksik: 'Görev adı gerekli.'
 };
 
 const $ = id => document.getElementById(id);
@@ -646,7 +667,9 @@ function veriKaydet() {
 }
 
 function veriUygula(j, kaydet) {
-  if (j.pano && aktifPano() && aktifPano().ad !== j.pano) { aktifPano().ad = String(j.pano); panolarKaydet(); }
+  if (j.pano && aktifPano() && (aktifPano().ad !== j.pano || !!aktifPano().ana !== !!j.ana)) {
+    aktifPano().ad = String(j.pano); aktifPano().ana = !!j.ana; panolarKaydet();
+  }
   state.gorevler = (j.gorevler || []).map(normal);
   if (Array.isArray(j.evler)) state.evler = j.evler.map(String);
   kuyruk(aktifKey).forEach(x => { const g = state.gorevler.find(y => y.id === x.id); if (g) kontrolUygula(g, x); });
@@ -1049,6 +1072,7 @@ let siralayicilar = [];
 
 function ciz() {
   document.title = baslikMetni();
+  paylasCiz();
   const secenekler =
     panolar.map(x => '<option value="' + esc(x.key) + '"' + (x.key === aktifKey ? ' selected' : '') + '>UTE' + (x.ad ? ' · ' + esc(x.ad) : '') + '</option>').join('') +
     '<option value="">+ Pano ekle…</option>';
@@ -1100,6 +1124,14 @@ function anahtarSor(mesaj) {
   $('app').hidden = true;
   $('keyScreen').hidden = false;
   $('keyCancel').hidden = !aktifKey;
+  const ana = panolar.some(x => x.ana);
+  $('panoYeni').hidden = !ana;
+  $('panoErr').textContent = '';
+  $('panoAd').value = '';
+  const digerleri = panolar.filter(x => !x.ana && x.ad);
+  $('panoSifreler').hidden = !ana || !digerleri.length;
+  $('panoSifreler').innerHTML = '<h2>Panoların şifreleri</h2><ul>' +
+    digerleri.map(x => '<li><span>' + esc(x.ad) + '</span><span class="kod">' + esc(x.key) + '</span></li>').join('') + '</ul>';
   $('keyMsg').textContent = mesaj || (aktifKey ? 'Eklemek istediğin panonun anahtarını yaz.' : 'Erişim anahtarını yaz. Bu cihazda bir kez sorulur.');
   $('keyInput').value = '';
   $('keyInput').focus();
@@ -1124,6 +1156,49 @@ function panoYukle() {
   state.istekNo++;
   try { const c = JSON.parse(lsGet(veriAnahtari()) || 'null'); if (c) { veriUygula(c, false); return; } } catch (e) {}
   ciz();
+}
+
+async function panoOlustur() {
+  const ad = $('panoAd').value.trim();
+  if (!ad) { $('panoErr').textContent = 'Pano adını yaz.'; $('panoAd').focus(); return; }
+  const anaPano = panolar.find(x => x.ana);
+  if (!anaPano) return;
+  $('panoOlustur').disabled = true;
+  $('panoOlustur').textContent = 'Oluşturuluyor…';
+  $('panoErr').textContent = '';
+  try {
+    if (aktifKey !== anaPano.key) { aktifKey = anaPano.key; panolarKaydet(); panoYukle(); }
+    const j = await gonder({ action: 'createBoard', ad });
+    const y = j.sonuc;
+    if (!y || !y.key) throw new Error('hata');
+    panolar = panolar.filter(x => x.key !== y.key && (x.ana || sadeAd(x.ad) !== sadeAd(y.ad)));
+    panolar.push({ key: y.key, ad: y.ad });
+    state.paylas = { ad: y.ad, key: y.key };
+    $('keyScreen').hidden = true;
+    $('app').hidden = false;
+    aktifKey = y.key;
+    panolarKaydet();
+    panoYukle();
+    yenile();
+  } catch (e) {
+    console.warn('[UTE] pano oluşturma', e);
+    $('panoErr').textContent = hataMetni(e);
+  } finally {
+    $('panoOlustur').disabled = false;
+    $('panoOlustur').textContent = 'Oluştur';
+  }
+}
+const sadeAd = s => String(s || '').replace(/[İIı]/g, 'i').toLowerCase().replace(/\u0307/g, '');
+
+function paylasCiz() {
+  const p = state.paylas;
+  $('paylas').hidden = !p || p.key !== aktifKey;
+  if (!p || p.key !== aktifKey) return;
+  $('paylas').innerHTML = '<p><b>' + esc(p.ad) + '</b> panosu hazır. Bu kişiye uygulama adresini ve şu şifreyi gönder:</p>' +
+    '<p class="kod">' + esc(p.key) + '</p>' +
+    '<p class="sec" style="color:inherit">' + esc(location.origin + location.pathname) + '</p>' +
+    '<p class="sec" style="color:inherit">Şifreyi sonra da "+ Pano ekle…" ekranında görebilirsin.</p>' +
+    '<button type="button" class="btn" id="paylasKapat">Tamam</button>';
 }
 
 function panoSec(key) {
@@ -1743,6 +1818,9 @@ $('keyForm').addEventListener('submit', e => {
   panoYukle();
   yenile();
 });
+$('panoOlustur').addEventListener('click', panoOlustur);
+$('panoAd').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); panoOlustur(); } });
+$('paylas').addEventListener('click', e => { if (e.target.id === 'paylasKapat') { state.paylas = null; paylasCiz(); } });
 $('keyCancel').addEventListener('click', () => {
   $('keyScreen').hidden = true;
   $('app').hidden = false;
